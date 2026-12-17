@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o NoTrO-VR.zip
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Bundle offline files
+        run: |
+          npm pack three@0.160.0 @mediapipe/tasks-vision@0.10.14
+          mkdir -p t v src/main/assets/lib
+          tar xzf three-*.tgz -C t
+          tar xzf mediapipe-*.tgz -C v
+          cp t/package/build/three.module.js src/main/assets/lib/three.js
+          cp v/package/vision_bundle.mjs src/main/assets/lib/vision.js
+          cp -r v/package/wasm src/main/assets/lib/wasm
+          curl -fL -o src/main/assets/lib/hand.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: NoTrO-VR-apk, path: build/outputs/apk/debug/*.apk}
